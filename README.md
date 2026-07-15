@@ -1,39 +1,172 @@
 # URL to Video Generator
 
-Next.js MVP that turns a product or website URL into a short vertical promo video.
+[![Next.js](https://img.shields.io/badge/Next.js-14-black?logo=nextdotjs)](https://nextjs.org/)
+[![Remotion](https://img.shields.io/badge/Remotion-4-7B5CFA?logo=react&logoColor=white)](https://www.remotion.dev/)
+[![Groq](https://img.shields.io/badge/Groq-script%20generation-F55036)](https://groq.com/)
+[![ElevenLabs](https://img.shields.io/badge/ElevenLabs-voiceover-black)](https://elevenlabs.io/)
 
-## What It Does
+A Next.js MVP that turns a product or website URL into a 30-second vertical promotional video.
 
-- Scrapes title, description, and hero image metadata from a URL.
-- Uses Groq to generate a promo plan and script.
-- Uses ElevenLabs for realistic voiceover.
-- Uses Remotion to render a 30-second 9:16 MP4.
-- Keeps a stable local server on port `3100` to avoid conflicts with other apps.
+## How It Works
 
-## Local Setup
+```text
+Product or website URL
+        ↓
+Title, description, and Open Graph image scraping
+        ↓
+Groq promo plan and voice-over script
+        ↓
+HyperFrames remote render
+        or
+Remotion + ElevenLabs/local TTS fallback
+        ↓
+Playable 9:16 MP4 result
+```
+
+## Features
+
+- Accepts HTTP and HTTPS product or website URLs
+- Extracts title, description, and social preview imagery
+- Generates a hook, three value propositions, CTA, and voice-over with Groq
+- Renders through HyperFrames when an MCP token is configured
+- Falls back to a local Remotion renderer when HyperFrames is not configured
+- Uses ElevenLabs for speech, with a macOS `say` fallback for local development
+- Falls back from Remotion to FFmpeg scene rendering when needed
+- Returns a playable generated video and optional thumbnail in the web UI
+
+## Tech Stack
+
+| Layer | Technology |
+| --- | --- |
+| Web application | Next.js 14 App Router, React 18, TypeScript |
+| Styling | Tailwind CSS |
+| Script generation | Groq Responses API |
+| Remote rendering | HyperFrames MCP |
+| Local rendering | Remotion 4 and FFmpeg fallback |
+| Voice-over | ElevenLabs or macOS `say` |
+
+## Requirements
+
+- Node.js 20 or later
+- pnpm
+- A Groq API key
+- One rendering path:
+  - HyperFrames MCP token for remote rendering, or
+  - local Remotion dependencies and a supported browser/runtime
+- ElevenLabs key for portable local voice-over generation
+- FFmpeg and Python/Pillow for the deepest local fallback path
+
+## Quick Start
 
 ```bash
+git clone https://github.com/anant-x/URL-to-Video-Generator.git
+cd URL-to-Video-Generator
 pnpm install
 cp .env.example .env.local
+pnpm dev
+```
+
+Open [http://localhost:3000](http://localhost:3000).
+
+For a stable production-style local server that builds first and looks for an available port starting at `3100`:
+
+```bash
 pnpm dev:stable
 ```
 
-Open:
+## Environment Variables
 
-```text
-http://127.0.0.1:3100
+| Variable | Required | Purpose |
+| --- | --- | --- |
+| `GROQ_API_KEY` | Yes | Promo plan and script generation |
+| `GROQ_MODEL` | No | Groq model override; defaults to `openai/gpt-oss-120b` |
+| `HYPERFRAMES_MCP_TOKEN` | Remote rendering | OAuth token for HyperFrames MCP |
+| `ELEVENLABS_API_KEY` | Local voice-over | ElevenLabs text-to-speech key |
+| `ELEVENLABS_MODEL_ID` | No | ElevenLabs model override |
+| `ELEVENLABS_VOICE_ID` | No | ElevenLabs voice selection |
+| `MACOS_TTS_VOICE` | No | Voice used by the macOS local fallback |
+| `FFMPEG_PATH` | No | Explicit local FFmpeg binary path |
+| `PYTHON_PATH` | No | Explicit Python/Pillow runtime path |
+| `APP_HOST` | No | Stable-server host; defaults to `127.0.0.1` |
+| `APP_PORT` | No | Preferred stable-server port; defaults to `3100` |
+| `NEXT_DIST_DIR` | No | Alternate Next.js build directory |
+
+The local fallback is macOS-oriented because it can use `/usr/bin/say` and system font paths. For a hosted deployment, configure HyperFrames and a supported voice-over path.
+
+## API
+
+### `POST /api/generate-video`
+
+Request:
+
+```json
+{
+  "url": "https://example.com/product"
+}
 ```
 
-## Required Environment Variables
+Successful response:
 
-See `.env.example` for the full list.
+```json
+{
+  "jobId": "uuid",
+  "status": "complete",
+  "thumbnailUrl": null,
+  "videoUrl": "/generated/example.mp4"
+}
+```
 
-- `GROQ_API_KEY`
-- `ELEVENLABS_API_KEY`
-- Optional: `HYPERFRAMES_MCP_TOKEN`
+The request can take several minutes; the route is configured with a 300-second maximum duration.
+
+## Rendering Modes
+
+### HyperFrames mode
+
+When `HYPERFRAMES_MCP_TOKEN` is present, Groq calls the HyperFrames MCP server and extracts the returned video and thumbnail URLs.
+
+### Local mode
+
+Without a HyperFrames token, the application:
+
+1. Generates a structured promo plan with Groq.
+2. Creates voice-over audio with ElevenLabs or local macOS speech.
+3. Attempts a Remotion render.
+4. Falls back to Python/Pillow scenes plus FFmpeg if Remotion fails.
+5. Writes the MP4 under `public/generated/`.
+
+## Project Structure
+
+```text
+.
+├── app/
+│   ├── api/generate-video/route.ts  # Generation endpoint
+│   └── page.tsx                     # Web interface
+├── components/                      # Form, loading, and result UI
+├── lib/
+│   ├── scrape.ts                    # Metadata extraction
+│   └── hyperframes.ts               # Generation and fallback orchestration
+├── remotion/                         # Product-promo composition
+├── scripts/
+│   ├── dev-server.mjs               # Stable local server
+│   └── render-remotion.mjs          # MP4 renderer
+└── .env.example                     # Configuration template
+```
 
 ## Validation
 
 ```bash
 NEXT_DIST_DIR=.next-build pnpm build
 ```
+
+## Production and Security Notes
+
+- Never commit `.env.local`, API keys, or HyperFrames OAuth tokens.
+- Protect the generation endpoint with authentication and rate limits before public deployment.
+- Restrict or validate destination hosts before accepting arbitrary URLs in production to reduce server-side request forgery risk.
+- Generated job metadata is stored in process memory and is not durable across restarts.
+- Files under `public/generated/` need external object storage for multi-instance or durable hosting.
+- Review generated claims, imagery rights, and voice-over content before publishing marketing videos.
+
+## License
+
+No open-source license has been selected yet. Until a license file is added, the repository remains all rights reserved by its owner.
