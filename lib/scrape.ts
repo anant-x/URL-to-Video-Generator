@@ -1,18 +1,17 @@
 export type ScrapedMetadata = {
   description: string | null;
-  ogImage: string | null;
   sourceUrl: string;
   title: string | null;
   warning?: string;
 };
 
 const FETCH_TIMEOUT_MS = 8_000;
-const MAX_HTML_CHARS = 600_000;
+const MAX_HTML_BYTES = 600_000;
 
-export async function scrapeMetadata(sourceUrl: string): Promise<ScrapedMetadata> {
+export async function scrapeMetadata(source: URL): Promise<ScrapedMetadata> {
+  const sourceUrl = source.toString();
   const fallback = {
     description: null,
-    ogImage: null,
     sourceUrl,
     title: null
   };
@@ -27,11 +26,12 @@ export async function scrapeMetadata(sourceUrl: string): Promise<ScrapedMetadata
         "User-Agent":
           "URL-to-Video-Generator/0.1 (+https://vercel.app; metadata preview)"
       },
-      redirect: "follow",
+      redirect: "manual",
       signal: controller.signal
     });
 
     if (!response.ok) {
+      await response.body?.cancel();
       return {
         ...fallback,
         warning: `Metadata fetch returned HTTP ${response.status}.`
@@ -39,26 +39,22 @@ export async function scrapeMetadata(sourceUrl: string): Promise<ScrapedMetadata
     }
 
     const contentType = response.headers.get("content-type") ?? "";
-    if (contentType && !contentType.toLowerCase().includes("text/html")) {
+    if (!/^(text\/html|application\/xhtml\+xml)(?:\s*;|$)/i.test(contentType)) {
+      await response.body?.cancel();
       return {
         ...fallback,
         warning: "Metadata fetch did not return HTML."
       };
     }
 
-    const html = (await response.text()).slice(0, MAX_HTML_CHARS);
+    const html = await readHtmlPrefix(response.body);
     const title = extractTitle(html);
     const description =
       extractMetaContent(html, ["description", "og:description", "twitter:description"]) ??
       null;
-    const ogImage = resolveUrl(
-      extractMetaContent(html, ["og:image", "og:image:url", "twitter:image"]),
-      response.url || sourceUrl
-    );
 
     return {
       description,
-      ogImage,
       sourceUrl,
       title
     };
@@ -72,6 +68,31 @@ export async function scrapeMetadata(sourceUrl: string): Promise<ScrapedMetadata
     };
   } finally {
     clearTimeout(timeout);
+  }
+}
+
+async function readHtmlPrefix(body: ReadableStream<Uint8Array> | null): Promise<string> {
+  if (!body) return "";
+
+  const reader = body.getReader();
+  const decoder = new TextDecoder();
+  let html = "";
+  let bytesRead = 0;
+
+  try {
+    while (bytesRead < MAX_HTML_BYTES) {
+      const { done, value } = await reader.read();
+      if (done) return html + decoder.decode();
+
+      const prefix = value.subarray(0, MAX_HTML_BYTES - bytesRead);
+      bytesRead += prefix.byteLength;
+      html += decoder.decode(prefix, { stream: true });
+    }
+
+    await reader.cancel();
+    return html + decoder.decode();
+  } finally {
+    reader.releaseLock();
   }
 }
 
@@ -104,23 +125,11 @@ function extractMetaContent(html: string, names: string[]) {
 
 function getAttribute(tag: string, attributeName: string) {
   const attributePattern = new RegExp(
-    `${attributeName}\\s*=\\s*("([^"]*)"|'([^']*)'|([^\\s"'>]+))`,
+    `(?:^|\\s)${attributeName}\\s*=\\s*("([^"]*)"|'([^']*)'|([^\\s"'>]+))`,
     "i"
   );
   const match = tag.match(attributePattern);
   return match?.[2] ?? match?.[3] ?? match?.[4] ?? null;
-}
-
-function resolveUrl(candidate: string | null, baseUrl: string) {
-  if (!candidate) {
-    return null;
-  }
-
-  try {
-    return new URL(candidate, baseUrl).toString();
-  } catch {
-    return null;
-  }
 }
 
 function stripTags(value: string) {
@@ -141,9 +150,16 @@ function decodeHtml(value: string) {
     .replace(/&quot;/gi, '"')
     .replace(/&#39;|&apos;/gi, "'")
     .replace(/&#(\d+);/g, (_match, code: string) =>
-      String.fromCodePoint(Number.parseInt(code, 10))
+      decodeCodePoint(code, 10)
     )
     .replace(/&#x([a-f0-9]+);/gi, (_match, code: string) =>
-      String.fromCodePoint(Number.parseInt(code, 16))
+      decodeCodePoint(code, 16)
     );
+}
+
+function decodeCodePoint(code: string, radix: number): string {
+  const value = Number.parseInt(code, radix);
+  return value > 0 && value <= 0x10ffff && !(value >= 0xd800 && value <= 0xdfff)
+    ? String.fromCodePoint(value)
+    : "\uFFFD";
 }

@@ -75,8 +75,8 @@ export function VideoGeneratorForm() {
     event.preventDefault();
     const trimmedUrl = url.trim();
 
-    if (!trimmedUrl) {
-      setError("Paste a valid http or https URL first.");
+    if (!trimmedUrl.toLowerCase().startsWith("https://")) {
+      setError("Paste a valid HTTPS URL first.");
       return;
     }
 
@@ -108,7 +108,7 @@ export function VideoGeneratorForm() {
             className="block text-sm font-medium text-[#344139]"
             htmlFor="website-url"
           >
-            Paste a product or website URL
+            Paste an approved HTTPS product or website URL
           </label>
           <input
             className="mt-2 min-h-12 w-full rounded-lg border border-[#cbd5ce] bg-white px-4 text-base text-[#17201c] outline-none transition placeholder:text-[#879189] focus:border-[#1f8a56] focus:ring-4 focus:ring-[#ccebdc]"

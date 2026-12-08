@@ -7,7 +7,7 @@ A Next.js MVP that turns a product or website URL into a 30-second vertical prom
 ```text
 Product or website URL
         ↓
-Title, description, and Open Graph image scraping
+Bounded title and description extraction
         ↓
 Groq promo plan and voice-over script
         ↓
@@ -20,8 +20,8 @@ Playable 9:16 MP4 result
 
 ## Features
 
-- Accepts HTTP and HTTPS product or website URLs
-- Extracts title, description, and social preview imagery
+- Accepts HTTPS product or website URLs from explicitly approved origins
+- Extracts the page title and description without handing external images to the renderer
 - Generates a hook, three value propositions, CTA, and voice-over with Groq
 - Renders through HyperFrames when an MCP token is configured
 - Falls back to a local Remotion renderer when HyperFrames is not configured
@@ -63,7 +63,7 @@ cp .env.example .env.local
 pnpm dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000).
+In `.env.local`, set `ALLOWED_SOURCE_ORIGINS` to the exact public HTTPS origins you control or trust, such as `https://www.example.com`. The hostname must match exactly; use the final canonical URL if the page redirects. Open [http://localhost:3000](http://localhost:3000).
 
 For a stable production-style local server that builds first and looks for an available port starting at `3100`:
 
@@ -75,6 +75,7 @@ pnpm dev:stable
 
 | Variable | Required | Purpose |
 | --- | --- | --- |
+| `ALLOWED_SOURCE_ORIGINS` | Yes | Comma-separated list of trusted public HTTPS origins; blank denies all sources |
 | `GROQ_API_KEY` | Yes | Promo plan and script generation |
 | `GROQ_MODEL` | No | Groq model override; defaults to `openai/gpt-oss-120b` |
 | `HYPERFRAMES_MCP_TOKEN` | Remote rendering | OAuth token for HyperFrames MCP |
@@ -152,6 +153,9 @@ Without a HyperFrames token, the application:
 ## Validation
 
 ```bash
+# Node 22.18+ for the unit tests
+node --test tests/*.test.mjs
+pnpm exec tsc --noEmit
 NEXT_DIST_DIR=.next-build pnpm build
 ```
 
@@ -159,8 +163,8 @@ NEXT_DIST_DIR=.next-build pnpm build
 
 - Never commit `.env.local`, API keys, or HyperFrames OAuth tokens.
 - Protect the generation endpoint with authentication and rate limits before public deployment.
-- Restrict or validate destination hosts before accepting arbitrary URLs in production to reduce server-side request forgery risk.
-- Generated job metadata is stored in process memory and is not durable across restarts.
+- Only add origins whose DNS and hosting you trust; the metadata fetch does not follow redirects. Block access from the application runtime to private network destinations as defense in depth.
+- Do not submit private, signed, or sensitive links. Source URLs and bounded page text are sent to the configured generation provider. Do not treat model instructions as a network security control.
 - Files under `public/generated/` need external object storage for multi-instance or durable hosting.
 - Review generated claims, imagery rights, and voice-over content before publishing marketing videos.
 
