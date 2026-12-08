@@ -33,7 +33,7 @@ Playable 9:16 MP4 result
 
 | Layer | Technology |
 | --- | --- |
-| Web application | Next.js 14 App Router, React 18, TypeScript |
+| Web application | Next.js 16 App Router, React 19, TypeScript |
 | Styling | Tailwind CSS |
 | Script generation | Groq Responses API |
 | Remote rendering | HyperFrames MCP |
@@ -42,7 +42,7 @@ Playable 9:16 MP4 result
 
 ## Requirements
 
-- Node.js 20 or later
+- Node.js 22.18 or later
 - pnpm
 - A Groq API key
 - One rendering path:
@@ -153,7 +153,6 @@ Without a HyperFrames token, the application:
 ## Validation
 
 ```bash
-# Node 22.18+ for the unit tests
 node --test tests/*.test.mjs
 pnpm exec tsc --noEmit
 NEXT_DIST_DIR=.next-build pnpm build
