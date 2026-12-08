@@ -1,10 +1,5 @@
 # URL to Video Generator
 
-[![Next.js](https://img.shields.io/badge/Next.js-14-black?logo=nextdotjs)](https://nextjs.org/)
-[![Remotion](https://img.shields.io/badge/Remotion-4-7B5CFA?logo=react&logoColor=white)](https://www.remotion.dev/)
-[![Groq](https://img.shields.io/badge/Groq-script%20generation-F55036)](https://groq.com/)
-[![ElevenLabs](https://img.shields.io/badge/ElevenLabs-voiceover-black)](https://elevenlabs.io/)
-
 A Next.js MVP that turns a product or website URL into a 30-second vertical promotional video.
 
 ## How It Works
@@ -57,6 +52,8 @@ Playable 9:16 MP4 result
 - FFmpeg and Python/Pillow for the deepest local fallback path
 
 ## Quick Start
+
+Use a product page you control or have permission to process. Configure `GROQ_API_KEY` and choose the remote or local rendering path before trying a generation; see [Rendering modes](#rendering-modes).
 
 ```bash
 git clone https://github.com/anant-x/URL-to-Video-Generator.git
