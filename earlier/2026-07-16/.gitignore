@@ -1,0 +1,13 @@
+node_modules
+.next
+.next-build
+.next-dev
+.next-dev-*
+.next-verify
+out
+.vercel
+.env*.local
+*.log
+*.tsbuildinfo
+public/generated
+.codex-screenshots
